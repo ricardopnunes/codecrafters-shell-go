@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -40,15 +41,40 @@ func main() {
 		}
 		if strings.HasPrefix(command, "type ") {
 			arg := strings.TrimSpace(command[5:])
-			if arg == "echo" || arg == "exit" || arg == "type" {
-				fmt.Println(arg + " is a shell builtin")
-			} else {
-				fmt.Print(arg + " not found\n")
-			}
+			handleType(arg)
 			continue
 		}
 
 		fmt.Println(command + ": command not found")
 
 	}
+}
+
+func handleType(cmd string) {
+
+	builtins := map[string]bool{
+		"echo": true,
+		"exit": true,
+		"type": true,
+	}
+
+	if builtins[cmd] {
+		fmt.Println(cmd + " is a shell builtin")
+		return
+	}
+
+	pathEnv := os.Getenv("PATH")
+	for _, dir := range filepath.SplitList(pathEnv) {
+		fullPath := filepath.Join(dir, cmd)
+		info, err := os.Stat(fullPath)
+		if err != nil {
+			continue
+		}
+
+		if !info.IsDir() && info.Mode()&0111 != 0 {
+			fmt.Printf("%s is %s\n", cmd, fullPath)
+			return
+		}
+	}
+	fmt.Printf("%s: not found\n", cmd)
 }
