@@ -66,6 +66,7 @@ func main() {
 
 func runExternal(path string, args []string) {
 	cmd := exec.Command(path, args...)
+	cmd.Args = append([]string{filepath.Base(path)}, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Stdin = os.Stdin
