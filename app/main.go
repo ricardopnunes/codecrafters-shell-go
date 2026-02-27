@@ -99,6 +99,7 @@ func handleType(cmd string) {
 		"echo": true,
 		"exit": true,
 		"type": true,
+		"pwd":  true,
 	}
 
 	if builtins[cmd] {
