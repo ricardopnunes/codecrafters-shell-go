@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -26,28 +27,69 @@ func main() {
 		}
 
 		command = strings.TrimSpace(command)
+		if command == "" {
+			continue
+		}
 
-		// if command == "" {
-		// 	continue
-		// }
+		parts := strings.Fields(command)
+		cmd := parts[0]
+		args := parts[1:]
 
 		if command == "exit" {
 			os.Exit(0)
 		}
 
-		if strings.HasPrefix(command, "echo ") {
-			fmt.Println(command[5:])
-			continue
-		}
-		if strings.HasPrefix(command, "type ") {
-			arg := strings.TrimSpace(command[5:])
-			handleType(arg)
+		if cmd == "echo " {
+			fmt.Println(strings.Join(args, " "))
 			continue
 		}
 
-		fmt.Println(command + ": command not found")
+		if cmd == "type" {
+			if len(args) == 0 {
+				fmt.Println("type: missing operand")
+				continue
+			}
+			handleType(args[0])
+			continue
+		}
+
+		execPath := findExecutable(cmd)
+		if execPath == "" {
+			fmt.Println(command + ": command not found")
+			continue
+		}
+
+		runExternal(execPath, args)
 
 	}
+}
+
+func runExternal(path string, args []string) {
+	cmd := exec.Command(path, args...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	cmd.Stdin = os.Stdin
+
+	if err := cmd.Run(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error running %s: %v\n", path, err)
+	}
+}
+
+func findExecutable(cmd string) string {
+
+	pathEnv := os.Getenv("PATH")
+	for _, dir := range filepath.SplitList(pathEnv) {
+		fullPath := filepath.Join(dir, cmd)
+		info, err := os.Stat(fullPath)
+		if err != nil {
+			continue
+		}
+
+		if !info.IsDir() && info.Mode()&0111 != 0 {
+			return fullPath
+		}
+	}
+	return ""
 }
 
 func handleType(cmd string) {
@@ -63,18 +105,12 @@ func handleType(cmd string) {
 		return
 	}
 
-	pathEnv := os.Getenv("PATH")
-	for _, dir := range filepath.SplitList(pathEnv) {
-		fullPath := filepath.Join(dir, cmd)
-		info, err := os.Stat(fullPath)
-		if err != nil {
-			continue
-		}
-
-		if !info.IsDir() && info.Mode()&0111 != 0 {
-			fmt.Printf("%s is %s\n", cmd, fullPath)
-			return
-		}
+	execPath := findExecutable(cmd)
+	if execPath != "" {
+		fmt.Printf("%s is %s \n", cmd, execPath)
+		return
 	}
+
 	fmt.Printf("%s: not found\n", cmd)
+
 }
