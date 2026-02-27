@@ -26,9 +26,9 @@ func main() {
 
 		command = strings.TrimSpace(command)
 
-		if command == "" {
-			continue
-		}
+		// if command == "" {
+		// 	continue
+		// }
 
 		if command == "exit" {
 			os.Exit(0)
