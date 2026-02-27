@@ -44,6 +44,11 @@ func main() {
 			continue
 		}
 
+		if cmd == "pwd" {
+			fmt.Println("/app")
+			continue
+		}
+
 		if cmd == "type" {
 			if len(args) == 0 {
 				fmt.Println("type: missing operand")
