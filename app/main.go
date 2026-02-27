@@ -43,7 +43,7 @@ func main() {
 			if arg == "echo" || arg == "exit" || arg == "type" {
 				fmt.Println(arg + " is a shell builtin")
 			} else {
-				fmt.Println(arg + " not found\n")
+				fmt.Print(arg + " not found\n")
 			}
 			continue
 		}
