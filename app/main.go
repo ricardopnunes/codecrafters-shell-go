@@ -77,12 +77,15 @@ func handleCd(args []string) {
 
 	path := args[0]
 
-	if !strings.HasPrefix(path, "/") {
-		return
-	}
+	// if !strings.HasPrefix(path, "/") {
+	// 	return
+	// }
+
+	currentDir, _ := os.Getwd()
 
 	if err := os.Chdir(path); err != nil {
 		fmt.Printf("cd: %s: No such file or directory\n", path)
+		_ = os.Chdir(currentDir)
 	}
 }
 
