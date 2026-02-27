@@ -82,9 +82,15 @@ func handleCd(args []string) {
 	// }
 
 	currentDir, _ := os.Getwd()
+	if path == "~" {
+		currentDir = os.Getenv("HOME")
+		path = os.Getenv("HOME")
+	}
+
+	// print(currentDir)
 
 	if err := os.Chdir(path); err != nil {
-		fmt.Printf("cd: %s: No such file or directory\n", path)
+		fmt.Printf(" cd: %s: No such file or directory\n", path)
 		_ = os.Chdir(currentDir)
 	}
 }
