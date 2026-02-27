@@ -28,6 +28,10 @@ func main() {
 			os.Exit(0)
 		}
 
+		if strings.HasPrefix(command, "echo ") {
+			fmt.Println(command[1])
+		}
+
 		fmt.Println(command + ": command not found")
 
 	}
