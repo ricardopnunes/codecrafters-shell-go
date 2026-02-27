@@ -15,6 +15,7 @@ var _ = fmt.Print
 func main() {
 	reader := bufio.NewReader(os.Stdin)
 
+	_ = os.Chdir("/app")
 	for true {
 		// TODO: Uncomment the code below to pass the first stage
 		fmt.Print("$ ")
@@ -35,37 +36,53 @@ func main() {
 		cmd := parts[0]
 		args := parts[1:]
 
-		if command == "exit" {
+		switch cmd {
+		case "exit":
 			os.Exit(0)
-		}
-
-		if cmd == "echo " {
+		case "echo":
 			fmt.Println(strings.Join(args, " "))
-			continue
-		}
-
-		if cmd == "pwd" {
-			fmt.Println("/app")
-			continue
-		}
-
-		if cmd == "type" {
+		case "pwd":
+			dir, err := os.Getwd()
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error getting current directory:", err)
+			} else {
+				fmt.Println(dir)
+			}
+		case "type":
 			if len(args) == 0 {
 				fmt.Println("type: missing operand")
 				continue
 			}
 			handleType(args[0])
-			continue
+
+		case "cd":
+			handleCd(args)
+		default:
+			execPath := findExecutable(cmd)
+			if execPath == "" {
+				fmt.Println(command + ": command not found")
+				continue
+			}
+
+			runExternal(execPath, args)
+
 		}
+	}
+}
 
-		execPath := findExecutable(cmd)
-		if execPath == "" {
-			fmt.Println(command + ": command not found")
-			continue
-		}
+func handleCd(args []string) {
+	if len(args) == 0 {
+		return
+	}
 
-		runExternal(execPath, args)
+	path := args[0]
 
+	if !strings.HasPrefix(path, "/") {
+		return
+	}
+
+	if err := os.Chdir(path); err != nil {
+		fmt.Printf("cd : %s: No such file or directory\n", path)
 	}
 }
 
@@ -105,6 +122,7 @@ func handleType(cmd string) {
 		"exit": true,
 		"type": true,
 		"pwd":  true,
+		"cd":   true,
 	}
 
 	if builtins[cmd] {
