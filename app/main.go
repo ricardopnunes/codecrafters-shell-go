@@ -54,7 +54,6 @@ func main() {
 		}
 
 		execPath := findExecutable(cmd)
-		fmt.Println(execPath)
 		if execPath == "" {
 			fmt.Println(command + ": command not found")
 			continue
