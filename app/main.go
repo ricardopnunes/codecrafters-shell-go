@@ -32,7 +32,8 @@ func main() {
 			continue
 		}
 
-		parts := strings.Fields(command)
+		// parts := strings.Fields(command)
+		parts := parseCommand(command)
 		cmd := parts[0]
 		args := parts[1:]
 
@@ -70,6 +71,36 @@ func main() {
 	}
 }
 
+func parseCommand(line string) []string {
+	var args []string
+	var current strings.Builder
+	inQuotes := false
+
+	for i := 0; i < len(line); i++ {
+
+		ch := line[i]
+		switch ch {
+		case '\'':
+			inQuotes = !inQuotes
+		case ' ', '\t':
+			if inQuotes {
+				current.WriteByte(ch)
+			} else if current.Len() > 0 {
+				args = append(args, current.String())
+				current.Reset()
+			}
+		default:
+			current.WriteByte(ch)
+		}
+	}
+
+	if current.Len() > 0 {
+		args = append(args, current.String())
+	}
+
+	return args
+}
+
 func handleCd(args []string) {
 	if len(args) == 0 {
 		return
@@ -77,13 +108,8 @@ func handleCd(args []string) {
 
 	path := args[0]
 
-	// if !strings.HasPrefix(path, "/") {
-	// 	return
-	// }
-
 	currentDir, _ := os.Getwd()
 	if path == "~" {
-		currentDir = os.Getenv("HOME")
 		path = os.Getenv("HOME")
 	}
 
