@@ -82,7 +82,7 @@ func parseCommand(line string) []string {
 
 		switch ch {
 		case '\'':
-			if !inDouble {
+			if inDouble {
 				inSingle = !inSingle
 				continue
 			}
