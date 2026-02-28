@@ -83,16 +83,16 @@ func parseCommand(line string) []string {
 		switch ch {
 		case '\'':
 			if inDouble {
-				inSingle = !inSingle
+				current.WriteByte(ch)
 				continue
 			}
-			current.WriteByte(ch)
+			inSingle = !inSingle
 		case '"':
 			if inSingle {
-				inDouble = !inDouble
+				current.WriteByte(ch)
 				continue
 			}
-			current.WriteByte(ch)
+			inDouble = !inDouble
 		case ' ', '\t':
 			if inDouble || inSingle {
 				current.WriteByte(ch)
