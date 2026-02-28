@@ -88,7 +88,7 @@ func parseCommand(line string) []string {
 			}
 			current.WriteByte(ch)
 		case '"':
-			if !inSingle {
+			if inSingle {
 				inDouble = !inDouble
 				continue
 			}
