@@ -45,7 +45,7 @@ func main() {
 		case "pwd":
 			dir, err := os.Getwd()
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error getting current directory:", err)
+				fmt.Fprintf(os.Stderr, "Error getting current directory: %s", err)
 			} else {
 				fmt.Println(dir)
 			}
@@ -74,16 +74,27 @@ func main() {
 func parseCommand(line string) []string {
 	var args []string
 	var current strings.Builder
-	inQuotes := false
+	inSingle := false
+	inDouble := false
 
 	for i := 0; i < len(line); i++ {
-
 		ch := line[i]
+
 		switch ch {
 		case '\'':
-			inQuotes = !inQuotes
+			if !inDouble {
+				inSingle = !inSingle
+				continue
+			}
+			current.WriteByte(ch)
+		case '"':
+			if !inSingle {
+				inDouble = !inDouble
+				continue
+			}
+			current.WriteByte(ch)
 		case ' ', '\t':
-			if inQuotes {
+			if inDouble || inSingle {
 				current.WriteByte(ch)
 			} else if current.Len() > 0 {
 				args = append(args, current.String())
@@ -137,6 +148,7 @@ func findExecutable(cmd string) string {
 
 	pathEnv := os.Getenv("PATH")
 	for _, dir := range filepath.SplitList(pathEnv) {
+		fmt.Println(dir)
 		fullPath := filepath.Join(dir, cmd)
 		info, err := os.Stat(fullPath)
 		if err != nil {
