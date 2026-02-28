@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/google/shlex"
 )
 
 // Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
@@ -33,7 +35,7 @@ func main() {
 		}
 
 		// parts := strings.Fields(command)
-		parts := parseCommand(command)
+		parts, err := shlex.Split(command)
 		cmd := parts[0]
 		args := parts[1:]
 
