@@ -67,13 +67,21 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 			}
 		}
 	} else {
-		// filename completion
-		files, err := os.ReadDir(".")
+		// ---- 2️⃣ Filename completion (com suporte a subdiretórios) ----
+		dirPart := "."
+		prefix := current
+
+		if idx := strings.LastIndex(current, "/"); idx != -1 {
+			dirPart = current[:idx+1] // inclui a barra final
+			prefix = current[idx+1:]  // parte após o diretório
+		}
+
+		files, err := os.ReadDir(dirPart)
 		if err == nil {
 			for _, f := range files {
-				name := f.Name()
-				if strings.HasPrefix(name, current) {
-					matches = append(matches, name)
+				if strings.HasPrefix(f.Name(), prefix) {
+					fullPath := dirPart + f.Name()
+					matches = append(matches, fullPath)
 				}
 			}
 		}
