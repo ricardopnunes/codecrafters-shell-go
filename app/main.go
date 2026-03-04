@@ -27,44 +27,58 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	if len(fields) == 0 {
 		return nil, 0
 	}
-	current := fields[len(fields)-1]
 
-	// ---- 1️⃣ Colete todas as possíveis correspondências (builtins + executáveis) ----
+	current := fields[len(fields)-1]
+	isCommand := len(fields) == 1 // true se estamos digitando o comando (1ª palavra)
+
+	// ---- 1️⃣ Colete correspondências ----
 	matches := []string{}
 
-	// builtins
-	for _, cmd := range b.builtins {
-		if strings.HasPrefix(cmd, current) {
-			matches = append(matches, cmd)
+	if isCommand {
+		// --- comandos built-in ---
+		for _, cmd := range b.builtins {
+			if strings.HasPrefix(cmd, current) {
+				matches = append(matches, cmd)
+			}
 		}
-	}
 
-	// executáveis no PATH
-	pathEnv := os.Getenv("PATH")
-	for _, dir := range filepath.SplitList(pathEnv) {
-		files, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		for _, f := range files {
-			if f.IsDir() {
-				continue
-			}
-			name := f.Name()
-			if !strings.HasPrefix(name, current) {
-				continue
-			}
-			info, err := os.Stat(filepath.Join(dir, name))
+		// --- executáveis no PATH ---
+		pathEnv := os.Getenv("PATH")
+		for _, dir := range filepath.SplitList(pathEnv) {
+			files, err := os.ReadDir(dir)
 			if err != nil {
 				continue
 			}
-			if info.Mode()&0111 != 0 {
-				matches = append(matches, name)
+			for _, f := range files {
+				if f.IsDir() {
+					continue
+				}
+				name := f.Name()
+				if strings.HasPrefix(name, current) {
+					info, err := os.Stat(filepath.Join(dir, name))
+					if err != nil {
+						continue
+					}
+					if info.Mode()&0111 != 0 {
+						matches = append(matches, name)
+					}
+				}
+			}
+		}
+	} else {
+		// ---- 2️⃣ Filename completion ----
+		dir := "."
+		files, err := os.ReadDir(dir)
+		if err == nil {
+			for _, f := range files {
+				if strings.HasPrefix(f.Name(), current) {
+					matches = append(matches, f.Name())
+				}
 			}
 		}
 	}
 
-	// ---- remove duplicatas ----
+	// ---- 3️⃣ Remover duplicatas ----
 	uniq := make(map[string]bool)
 	uniqueMatches := []string{}
 	for _, m := range matches {
@@ -74,47 +88,51 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
-	// ---- 2️⃣ Nenhum match → campainha ----
+	// ---- 4️⃣ Nenhum match → bell ----
 	if len(uniqueMatches) == 0 {
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
-	// ---- 3️⃣ Um único match → completa ----
+	// ---- 5️⃣ Um único match → completa + espaço ----
 	if len(uniqueMatches) == 1 {
-		cmd := uniqueMatches[0]
-		suffix := cmd[len(current):] + " "
-		b.lastPrefix = "" // reset
+		item := uniqueMatches[0]
+		suffix := item[len(current):] + " "
+		b.lastPrefix = ""
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// ---- 4️⃣ Múltiplos matches ----
+	// ---- 6️⃣ Múltiplos matches → tenta partial completion ----
 	common := commonPrefix(uniqueMatches)
 	if len(common) > len(current) {
-		// completa até o prefixo comum
 		suffix := common[len(current):]
-		b.lastPrefix = "" // reset
+		b.lastPrefix = ""
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// ---- 5️⃣ Sem prefixo comum adicional ----
-	// primeiro TAB → apenas bell
+	// ---- 7️⃣ Múltiplos sem prefixo comum → comportamento duplo TAB ----
 	if b.lastPrefix != current {
 		b.lastPrefix = current
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
-	// segundo TAB → imprime lista ordenada
-	b.lastPrefix = "" // reset para não repetir
+	// segundo TAB → listar matches
+	b.lastPrefix = ""
 	sort.Strings(uniqueMatches)
-
 	fmt.Println()
-	fmt.Println(strings.Join(uniqueMatches, "  ")) // dois espaços
-	fmt.Printf("$ %s", current)
+	fmt.Println(strings.Join(uniqueMatches, "  ")) // dois espaços entre nomes
+
+	// reimprimir prompt + comando anterior
+	before := strings.Join(fields[:len(fields)-1], " ")
+	if before != "" {
+		before += " "
+	}
+	fmt.Printf("$ %s%s", before, current)
 	return nil, 0
 }
 
+// Prefixo comum entre strings (usado para partial completion)
 func commonPrefix(list []string) string {
 	if len(list) == 0 {
 		return ""
