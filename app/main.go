@@ -236,7 +236,7 @@ func main() {
 				fmt.Fprintln(out, "type: missing operand")
 				continue
 			}
-			handleType(args[0])
+			handleType(args[0], os.Stdout)
 		case "cd":
 			handleCd(args)
 		default:
@@ -378,7 +378,7 @@ func findExecutable(cmd string) string {
 	return ""
 }
 
-func handleType(cmd string) {
+func handleType(cmd string, out io.Writer) {
 
 	builtins := map[string]bool{
 		"echo": true,
@@ -389,17 +389,17 @@ func handleType(cmd string) {
 	}
 
 	if builtins[cmd] {
-		fmt.Println(cmd + " is a shell builtin")
+		fmt.Fprintln(out, cmd+" is a shell builtin")
 		return
 	}
 
 	execPath := findExecutable(cmd)
 	if execPath != "" {
-		fmt.Printf("%s is %s \n", cmd, execPath)
+		fmt.Fprintf(out, "%s is %s \n", cmd, execPath)
 		return
 	}
 
-	fmt.Printf("%s: not found\n", cmd)
+	fmt.Fprintf(out, "%s: not found\n", cmd)
 
 }
 
@@ -501,7 +501,7 @@ func runBuiltinInPipeline(cmd string, args []string, stdin io.Reader, stdout io.
 			fmt.Fprintln(stdout, "type: missing operando")
 			return
 		}
-		handleType(args[0])
+		handleType(args[0], stdout)
 	case "exit":
 		os.Exit(0)
 	default:
