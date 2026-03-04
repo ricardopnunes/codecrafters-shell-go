@@ -250,7 +250,7 @@ func main() {
 			handleCd(args)
 		case "history":
 			for i, h := range commandHistory {
-				fmt.Fprintf(out, "	%d  %s \n", i+1, h)
+				fmt.Fprintf(out, "    %d  %s\n", i+1, h)
 			}
 		default:
 			execPath := findExecutable(cmd)
