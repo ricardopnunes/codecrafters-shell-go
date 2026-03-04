@@ -204,6 +204,7 @@ func main() {
 		}
 
 		commandHistory = append(commandHistory, command)
+		rl.SaveHistory(command)
 
 		if strings.Contains(command, "|") {
 			handlePipeline(command)
