@@ -27,15 +27,52 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	}
 	current := fields[len(fields)-1]
 
+	// ---- 1️⃣ Colete todas as possíveis correspondências (builtins + executáveis) ----
+	matches := []string{}
+
+	// builtins
 	for _, cmd := range b.builtins {
 		if strings.HasPrefix(cmd, current) {
-			// completa apenas o sufixo que falta (ex: "ech" -> adiciona "ho ")
-			suffix := cmd[len(current):] + " "
-			return [][]rune{[]rune(suffix)}, 0
+			matches = append(matches, cmd)
 		}
 	}
 
-	// nenhum match → toca o "bell"
+	// executáveis no PATH
+	pathEnv := os.Getenv("PATH")
+	for _, dir := range filepath.SplitList(pathEnv) {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue // ignora diretórios inexistentes
+		}
+		for _, f := range files {
+			if !f.IsDir() && strings.HasPrefix(f.Name(), current) {
+				info, err := os.Stat(filepath.Join(dir, f.Name()))
+				if err != nil {
+					continue
+				}
+				if info.Mode()&0111 != 0 { // é executável
+					matches = append(matches, f.Name())
+				}
+			}
+		}
+	}
+
+	// ---- 2️⃣ Nenhum match → tocar campainha ----
+	if len(matches) == 0 {
+		fmt.Print("\x07")
+		return nil, 0
+	}
+
+	// ---- 3️⃣ Um único match → completar normalmente ----
+	if len(matches) == 1 {
+		cmd := matches[0]
+		suffix := cmd[len(current):] + " "
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	// ---- 4️⃣ Múltiplos matches → (para próximos estágios) ----
+	// Neste estágio, o Codecrafters só exige completions únicas,
+	// então basta tocar o bell se houver ambiguidade
 	fmt.Print("\x07")
 	return nil, 0
 }
