@@ -73,47 +73,6 @@ func main() {
 	}
 }
 
-func parseCommand(line string) []string {
-	var args []string
-	var current strings.Builder
-	inSingle := false
-	inDouble := false
-
-	for i := 0; i < len(line); i++ {
-		ch := line[i]
-
-		switch ch {
-		case '\'':
-			if inDouble {
-				current.WriteByte(ch)
-				continue
-			}
-			inSingle = !inSingle
-		case '"':
-			if inSingle {
-				current.WriteByte(ch)
-				continue
-			}
-			inDouble = !inDouble
-		case ' ', '\t':
-			if inDouble || inSingle {
-				current.WriteByte(ch)
-			} else if current.Len() > 0 {
-				args = append(args, current.String())
-				current.Reset()
-			}
-		default:
-			current.WriteByte(ch)
-		}
-	}
-
-	if current.Len() > 0 {
-		args = append(args, current.String())
-	}
-
-	return args
-}
-
 func handleCd(args []string) {
 	if len(args) == 0 {
 		return
@@ -150,7 +109,6 @@ func findExecutable(cmd string) string {
 
 	pathEnv := os.Getenv("PATH")
 	for _, dir := range filepath.SplitList(pathEnv) {
-		fmt.Println(dir)
 		fullPath := filepath.Join(dir, cmd)
 		info, err := os.Stat(fullPath)
 		if err != nil {
