@@ -261,6 +261,10 @@ func main() {
 				loadHistoryFromFile(args[1])
 				continue
 			}
+			if len(args) == 2 && args[0] == "-w" {
+				saveHistoryToFile(args[1])
+				continue
+			}
 			limit := len(commandHistory)
 			if len(args) == 1 {
 				n, err := strconv.Atoi(args[0])
