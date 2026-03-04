@@ -91,12 +91,7 @@ func main() {
 			runExternal(execPath, args, stdoutFile, stderrFile)
 
 		}
-		if stdoutFile != nil {
-			stdoutFile.Close()
-		}
-		if stderrFile != nil && stderrFile != stdoutFile {
-			stderrFile.Close()
-		}
+
 	}
 }
 
