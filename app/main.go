@@ -132,19 +132,35 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// 8️⃣ múltiplos sem prefixo comum → duplo TAB
+	// ---- 8️⃣ Múltiplos sem prefixo comum → comportamento duplo TAB ----
 	if b.lastPrefix != current {
 		b.lastPrefix = current
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
+	// segundo TAB → listar matches
 	b.lastPrefix = ""
 	sort.Strings(unique)
+
 	fmt.Println()
+
+	// marcar diretórios com '/'
+	for i, m := range unique {
+		info, err := os.Stat(m)
+		if err == nil && info.IsDir() {
+			unique[i] = m + "/"
+		}
+	}
+
+	// exibir separados por dois espaços
 	fmt.Println(strings.Join(unique, "  "))
+
+	// reimprimir o prompt e o input original
 	fmt.Printf("$ %s", input)
+
 	return nil, 0
+
 }
 
 // Prefixo comum entre strings (usado para partial completion)
