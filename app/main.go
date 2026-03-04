@@ -23,13 +23,16 @@ type BuiltinCompleter struct {
 
 func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	input := string(line[:pos])
-	fields := strings.Fields(input)
-	if len(fields) == 0 {
-		return nil, 0
+
+	// Extrair texto após o último espaço (isso é o argumento atual)
+	lastSpace := strings.LastIndex(input, " ")
+	current := input
+	if lastSpace != -1 {
+		current = input[lastSpace+1:]
 	}
 
-	current := fields[len(fields)-1]
-	isCommand := len(fields) == 1 // true se estamos digitando o comando (1ª palavra)
+	fields := strings.Fields(input)
+	isCommand := len(fields) <= 1 // ainda estamos digitando o comando se só 1 campo
 
 	// ---- 1️⃣ Colete correspondências ----
 	matches := []string{}
@@ -67,8 +70,7 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	} else {
 		// ---- 2️⃣ Filename completion ----
-		dir := "."
-		files, err := os.ReadDir(dir)
+		files, err := os.ReadDir(".")
 		if err == nil {
 			for _, f := range files {
 				if strings.HasPrefix(f.Name(), current) {
@@ -78,7 +80,7 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
-	// ---- 3️⃣ Remover duplicatas ----
+	// ---- remover duplicatas ----
 	uniq := make(map[string]bool)
 	uniqueMatches := []string{}
 	for _, m := range matches {
@@ -88,13 +90,13 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
-	// ---- 4️⃣ Nenhum match → bell ----
+	// ---- Nenhum match → bell ----
 	if len(uniqueMatches) == 0 {
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
-	// ---- 5️⃣ Um único match → completa + espaço ----
+	// ---- Um único match → completar + espaço ----
 	if len(uniqueMatches) == 1 {
 		item := uniqueMatches[0]
 		suffix := item[len(current):] + " "
