@@ -95,7 +95,7 @@ func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 			if err != nil {
 				return nil, nil, nil, err
 			}
-			stderrFile = f
+			stdoutFile = f
 			i++
 		case ">>":
 			if i+1 >= len(args) {
