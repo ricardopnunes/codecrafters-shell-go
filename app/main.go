@@ -76,7 +76,6 @@ func main() {
 		case "cd":
 			handleCd(args)
 		default:
-			args, stdoutFile, stderrFile, err = handleRedirection(args)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				continue
