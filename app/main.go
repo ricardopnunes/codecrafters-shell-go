@@ -121,7 +121,7 @@ func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 			}
 			stdoutFile = f
 			i++
-		case "2>":
+		case "2>", "2>>":
 			if i+1 >= len(args) {
 				return nil, nil, nil, fmt.Errorf("missing file after 2>")
 			}
