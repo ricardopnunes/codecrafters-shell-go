@@ -162,7 +162,6 @@ func main() {
 
 	defer rl.Close()
 
-	_ = os.Chdir("/app")
 	for {
 		line, err := rl.Readline()
 		if err != nil {
