@@ -1,13 +1,14 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/chzyer/readline"
 	"github.com/google/shlex"
 )
 
@@ -15,21 +16,37 @@ import (
 var _ = fmt.Print
 
 func main() {
-	reader := bufio.NewReader(os.Stdin)
+
+	completer := readline.NewPrefixCompleter(
+		readline.PcItem("echo"),
+		readline.PcItem("exit"),
+	)
+
+	rl, err := readline.NewEx(&readline.Config{
+		Prompt:       "$",
+		AutoComplete: completer,
+		HistoryLimit: -1,
+	})
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error initializing readline", err)
+		os.Exit(1)
+	}
+
+	defer rl.Close()
 
 	_ = os.Chdir("/app")
-	for true {
-		// TODO: Uncomment the code below to pass the first stage
-		fmt.Print("$ ")
-
-		command, err := reader.ReadString('\n')
-
+	for {
+		line, err := rl.Readline()
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "Error reading input:", err)
-			os.Exit(1)
+			if err == readline.ErrInterrupt || err == io.EOF {
+				break
+			}
+			fmt.Println(os.Stderr, "Read error", err)
+			continue
 		}
 
-		command = strings.TrimSpace(command)
+		command := strings.TrimSpace(line)
 		if command == "" {
 			continue
 		}
