@@ -60,15 +60,16 @@ func main() {
 		case "cd":
 			handleCd(args)
 		default:
+			args, stdoutFile, stderrFile, err := handleRedirection(args)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				continue
+			}
+
 			execPath := findExecutable(cmd)
 			if execPath == "" {
 				fmt.Println(command + ": command not found")
 				continue
-			}
-
-			args, stdoutFile, stderrFile, err := handleRedirection(args)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
 			}
 
 			runExternal(execPath, args, stdoutFile, stderrFile)
