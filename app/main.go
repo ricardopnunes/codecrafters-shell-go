@@ -34,7 +34,6 @@ func main() {
 			continue
 		}
 
-		// parts := strings.Fields(command)
 		parts, err := shlex.Split(command)
 		cmd := parts[0]
 		args := parts[1:]
@@ -67,10 +66,62 @@ func main() {
 				continue
 			}
 
-			runExternal(execPath, args)
+			args, stdoutFile, stderrFile, err := handleRedirection(args)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+
+			runExternal(execPath, args, stdoutFile, stderrFile)
 
 		}
 	}
+}
+
+func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
+	var stdoutFile, stderrFile *os.File
+
+	finalArgs := []string{}
+
+	for i := 0; i < len(args); i++ {
+
+		arg := args[i]
+		switch arg {
+		case ">":
+			if i+1 >= len(args) {
+				return nil, nil, nil, fmt.Errorf("missing file after >")
+			}
+			f, err := os.Create(args[i+1])
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			stderrFile = f
+			i++
+		case ">>":
+			if i+1 >= len(args) {
+				return nil, nil, nil, fmt.Errorf("missing file after >>")
+			}
+			f, err := os.OpenFile(args[i+1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			stdoutFile = f
+			i++
+		case "2>":
+			if i+1 >= len(args) {
+				return nil, nil, nil, fmt.Errorf("missing file after 2>")
+			}
+			f, err := os.Create(args[i+1])
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			stderrFile = f
+			i++
+		default:
+			finalArgs = append(finalArgs, arg)
+		}
+	}
+
+	return finalArgs, stdoutFile, stderrFile, nil
 }
 
 func handleCd(args []string) {
@@ -93,15 +144,33 @@ func handleCd(args []string) {
 	}
 }
 
-func runExternal(path string, args []string) {
+func runExternal(path string, args []string, stdoutFile, stderrFile *os.File) {
 	cmd := exec.Command(path, args...)
 	cmd.Args = append([]string{filepath.Base(path)}, args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+
+	if stdoutFile != nil {
+		cmd.Stdout = stdoutFile
+	} else {
+		cmd.Stdout = os.Stdout
+	}
+
+	if stderrFile != nil {
+		cmd.Stderr = stderrFile
+	} else {
+		cmd.Stderr = os.Stderr
+	}
+
 	cmd.Stdin = os.Stdin
 
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error running %s: %v\n", path, err)
+	}
+
+	if stdoutFile != nil {
+		stdoutFile.Close()
+	}
+	if stderrFile != nil && stderrFile != stdoutFile {
+		stderrFile.Close()
 	}
 }
 
