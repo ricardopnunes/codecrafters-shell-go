@@ -44,7 +44,6 @@ func main() {
 			continue
 		}
 
-		// cria helpers para escrever respeitando redirecionamento
 		out := os.Stdout
 		errOut := os.Stderr
 		if stdoutFile != nil {
@@ -62,41 +61,34 @@ func main() {
 		case "pwd":
 			dir, err := os.Getwd()
 			if err != nil {
-				fmt.Fprintf(errOut, "Error getting current directory: %s", err)
+				fmt.Fprintf(errOut, "Error getting current directory: %s\n", err)
 			} else {
 				fmt.Fprintln(out, dir)
 			}
 		case "type":
 			if len(args) == 0 {
-				fmt.Println("type: missing operand")
+				fmt.Fprintln(out, "type: missing operand")
 				continue
 			}
 			handleType(args[0])
-
 		case "cd":
 			handleCd(args)
 		default:
-			args, stdoutFile, stderrFile, err := handleRedirection(args)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				continue
-			}
-
 			execPath := findExecutable(cmd)
 			if execPath == "" {
-				fmt.Println(command + ": command not found")
+				fmt.Fprintln(out, command+": command not found")
 				continue
 			}
-
 			runExternal(execPath, args, stdoutFile, stderrFile)
-
 		}
+
 		if stdoutFile != nil {
 			stdoutFile.Close()
 		}
 		if stderrFile != nil && stderrFile != stdoutFile {
 			stderrFile.Close()
 		}
+
 	}
 }
 
