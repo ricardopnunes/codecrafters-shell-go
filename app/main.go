@@ -168,6 +168,8 @@ func commonPrefix(list []string) string {
 
 func main() {
 
+	var commandHistory []string
+
 	completer := &BuiltinCompleter{
 		builtins: []string{"echo", "exit"},
 	}
@@ -199,8 +201,6 @@ func main() {
 		if command == "" {
 			continue
 		}
-
-		var commandHistory []string
 
 		commandHistory = append(commandHistory, command)
 
