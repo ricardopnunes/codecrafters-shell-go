@@ -101,7 +101,7 @@ func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 
 		arg := args[i]
 		switch arg {
-		case ">":
+		case ">", "1>":
 			if i+1 >= len(args) {
 				return nil, nil, nil, fmt.Errorf("missing file after >")
 			}
@@ -111,7 +111,7 @@ func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 			}
 			stdoutFile = f
 			i++
-		case ">>":
+		case ">>", "1>>":
 			if i+1 >= len(args) {
 				return nil, nil, nil, fmt.Errorf("missing file after >>")
 			}
