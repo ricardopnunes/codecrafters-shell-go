@@ -24,29 +24,24 @@ type BuiltinCompleter struct {
 func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	input := string(line[:pos])
 
-	// 1️⃣ Captura o "token" atual (última palavra ou argumento)
-	// (não confia apenas em strings.Fields, pois isso quebra em aspas)
 	lastSpace := strings.LastIndexAny(input, " \t")
 	current := input
 	if lastSpace != -1 {
 		current = input[lastSpace+1:]
 	}
 
-	// 2️⃣ Verifica se é o primeiro token → comando
 	isCommand := !strings.Contains(input, " ")
 
-	// 3️⃣ Coleta correspondências
 	matches := []string{}
 
 	if isCommand {
-		// builtins
+
 		for _, cmd := range b.builtins {
 			if strings.HasPrefix(cmd, current) {
 				matches = append(matches, cmd)
 			}
 		}
 
-		// executáveis
 		pathEnv := os.Getenv("PATH")
 		for _, dir := range filepath.SplitList(pathEnv) {
 			files, err := os.ReadDir(dir)
@@ -67,7 +62,7 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 			}
 		}
 	} else {
-		// ---- 2️⃣ Filename completion (com suporte a subdiretórios) ----
+
 		dirPart := "."
 		prefix := current
 
@@ -87,7 +82,6 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
-	// 4️⃣ remove duplicatas
 	uniq := make(map[string]bool)
 	unique := []string{}
 	for _, m := range matches {
@@ -97,13 +91,11 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
-	// 5️⃣ nenhum match → bell
 	if len(unique) == 0 {
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
-	// 6️⃣ único match → completa + espaço
 	if len(unique) == 1 {
 		item := unique[0]
 
@@ -124,7 +116,6 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// 7️⃣ múltiplos matches → partial completion
 	common := commonPrefix(unique)
 	if len(common) > len(current) {
 		suffix := common[len(current):]
@@ -132,7 +123,6 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// ---- 8️⃣ Múltiplos sem prefixo comum → comportamento duplo TAB ----
 	if b.lastPrefix != current {
 		b.lastPrefix = current
 		fmt.Print("\x07")
@@ -152,18 +142,14 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 			unique[i] = m + "/"
 		}
 	}
-
-	// exibir separados por dois espaços
 	fmt.Println(strings.Join(unique, "  "))
 
-	// reimprimir o prompt e o input original
 	fmt.Printf("$ %s", input)
 
 	return nil, 0
 
 }
 
-// Prefixo comum entre strings (usado para partial completion)
 func commonPrefix(list []string) string {
 	if len(list) == 0 {
 		return ""
@@ -254,6 +240,10 @@ func main() {
 		case "cd":
 			handleCd(args)
 		default:
+			if strings.Contains(command, "|") {
+				handlePipeline(command)
+				continue
+			}
 			execPath := findExecutable(cmd)
 			if execPath == "" {
 				fmt.Fprintln(out, command+": command not found")
@@ -411,4 +401,118 @@ func handleType(cmd string) {
 
 	fmt.Printf("%s: not found\n", cmd)
 
+}
+
+func handlePipeline(fullCommand string) {
+	// 1️⃣ Divide a linha em comandos
+	stages := strings.Split(fullCommand, "|")
+	num := len(stages)
+	if num < 2 {
+		return
+	}
+
+	// 2️⃣ Cria pipes intermediários
+	pipes := make([][2]*os.File, num-1)
+	for i := 0; i < num-1; i++ {
+		r, w, err := os.Pipe()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "pipe error: %v\n", err)
+			return
+		}
+		pipes[i][0] = r
+		pipes[i][1] = w
+	}
+
+	cmds := make([]*exec.Cmd, num)
+
+	// 3️⃣ Monta todos os comandos
+	for i := 0; i < num; i++ {
+		segment := strings.TrimSpace(stages[i])
+		parts, err := shlex.Split(segment)
+		if err != nil || len(parts) == 0 {
+			return
+		}
+		cmdName := parts[0]
+		args := parts[1:]
+
+		// Configura stdin/stdout
+		var stdin io.Reader = os.Stdin
+		var stdout io.Writer = os.Stdout
+
+		if i > 0 {
+			stdin = pipes[i-1][0] // lê do pipe anterior
+		}
+		if i < num-1 {
+			stdout = pipes[i][1] // escreve no próximo pipe
+		}
+
+		// builtins precisam ser tratados separadamente
+		if isBuiltin(cmdName) {
+			runBuiltinInPipeline(cmdName, args, stdin, stdout)
+			cmds[i] = nil
+			continue
+		}
+
+		cmd := exec.Command(cmdName, args...)
+		cmd.Stdin = stdin
+		cmd.Stdout = stdout
+		cmd.Stderr = os.Stderr
+		cmds[i] = cmd
+	}
+
+	// 4️⃣ Start/Wait apenas dos externos
+	for _, cmd := range cmds {
+		if cmd != nil {
+			if err := cmd.Start(); err != nil {
+				fmt.Fprintf(os.Stderr, "error starting %s: %v\n", cmd.Path, err)
+				return
+			}
+		}
+	}
+
+	// 5️⃣ Fechar descritores de escrita/leitura
+	for i := 0; i < num-1; i++ {
+		_ = pipes[i][0].Close()
+		_ = pipes[i][1].Close()
+	}
+
+	// 6️⃣ Espera todos terminarem
+	for _, cmd := range cmds {
+		if cmd != nil {
+			_ = cmd.Wait()
+		}
+	}
+}
+
+func runBuiltinInPipeline(cmd string, args []string, stdin io.Reader, stdout io.Writer) {
+	switch cmd {
+	case "echo":
+		fmt.Fprintln(stdout, strings.Join(args, " "))
+
+	case "pwd":
+		dir, err := os.Getwd()
+		if err != nil {
+			fmt.Fprintln(stdout, "Error getting current directory")
+			return
+		}
+		fmt.Fprintln(stdout, dir)
+	case "type":
+		if len(args) == 0 {
+			fmt.Fprintln(stdout, "type: missing operando")
+			return
+		}
+		handleType(args[0])
+	case "exit":
+		os.Exit(0)
+	default:
+	}
+}
+
+func isBuiltin(cmd string) bool {
+	switch cmd {
+	case "echo", "pwd", "type", "exit", "cd":
+		return true
+	default:
+		return false
+	}
 }
