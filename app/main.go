@@ -16,33 +16,37 @@ import (
 var _ = fmt.Print
 
 func main() {
-
-	completer := readline.NewPrefixCompleter(
-		readline.PcItem("echo"),
-		readline.PcItem("exit"),
-	)
+	builtins := []string{"echo", "exit"}
 
 	rl, err := readline.NewEx(&readline.Config{
-		Prompt:       "$ ",
-		AutoComplete: completer,
+		Prompt: "$ ",
+		AutoComplete: readline.NewPrefixCompleterFunc(func(line string) []string {
+			for _, b := range builtins {
+				if strings.HasPrefix(b, line) {
+					return []string{b + " "}
+				}
+			}
+			// Nenhum match → emite campainha
+			fmt.Print("\x07")
+			return nil
+		}),
 		HistoryLimit: -1,
 	})
-
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error initializing readline", err)
+		fmt.Fprintln(os.Stderr, "Error initializing readline:", err)
 		os.Exit(1)
 	}
-
 	defer rl.Close()
 
 	_ = os.Chdir("/app")
+
 	for {
 		line, err := rl.Readline()
 		if err != nil {
 			if err == readline.ErrInterrupt || err == io.EOF {
 				break
 			}
-			fmt.Println(os.Stderr, "Read error", err)
+			fmt.Fprintln(os.Stderr, "Read error:", err)
 			continue
 		}
 
@@ -52,53 +56,22 @@ func main() {
 		}
 
 		parts, err := shlex.Split(command)
-		cmd := parts[0]
-		args := parts[1:]
-
-		args, stdoutFile, stderrFile, err := handleRedirection(args)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, "Parse error:", err)
 			continue
 		}
 
-		out := os.Stdout
-		errOut := os.Stderr
-		if stdoutFile != nil {
-			out = stdoutFile
-		}
-		if stderrFile != nil {
-			errOut = stderrFile
-		}
+		cmd := parts[0]
+		args := parts[1:]
 
 		switch cmd {
 		case "exit":
 			os.Exit(0)
 		case "echo":
-			fmt.Fprintln(out, strings.Join(args, " "))
-		case "pwd":
-			dir, err := os.Getwd()
-			if err != nil {
-				fmt.Fprintf(errOut, "Error getting current directory: %s\n", err)
-			} else {
-				fmt.Fprintln(out, dir)
-			}
-		case "type":
-			if len(args) == 0 {
-				fmt.Fprintln(out, "type: missing operand")
-				continue
-			}
-			handleType(args[0])
-		case "cd":
-			handleCd(args)
+			fmt.Println(strings.Join(args, " "))
 		default:
-			execPath := findExecutable(cmd)
-			if execPath == "" {
-				fmt.Fprintln(out, command+": command not found")
-				continue
-			}
-			runExternal(execPath, args, stdoutFile, stderrFile)
+			fmt.Println(command + ": command not found")
 		}
-
 	}
 }
 
