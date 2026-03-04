@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/chzyer/readline"
@@ -249,8 +250,22 @@ func main() {
 		case "cd":
 			handleCd(args)
 		case "history":
-			for i, h := range commandHistory {
-				fmt.Fprintf(out, "    %d  %s\n", i+1, h)
+			limit := len(commandHistory)
+			if len(args) == 1 {
+				n, err := strconv.Atoi(args[0])
+				if err == nil && n < limit {
+					limit = n
+				}
+			}
+
+			start := len(commandHistory) - limit
+
+			if start < 0 {
+				start = 0
+			}
+
+			for i := start; i < len(commandHistory); i++ {
+				fmt.Fprintf(out, "    %d  %s\n", i+1, commandHistory[i])
 			}
 		default:
 			execPath := findExecutable(cmd)
