@@ -114,11 +114,22 @@ func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 			}
 			stdoutFile = f
 			i++
-		case "2>", "2>>":
+		case "2>":
 			if i+1 >= len(args) {
 				return nil, nil, nil, fmt.Errorf("missing file after 2>")
 			}
 			f, err := os.Create(args[i+1])
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			stderrFile = f
+			i++
+
+		case "2>>":
+			if i+1 >= len(args) {
+				return nil, nil, nil, fmt.Errorf("missing file after 2>>")
+			}
+			f, err := os.OpenFile(args[i+1], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 			if err != nil {
 				return nil, nil, nil, err
 			}
