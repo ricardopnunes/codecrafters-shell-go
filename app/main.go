@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -167,18 +168,19 @@ func commonPrefix(list []string) string {
 	return prefix
 }
 
+var historyFile = "tmp/.myshell_history"
+var commandHistory []string
+
 func main() {
 
-	var commandHistory []string
-
 	completer := &BuiltinCompleter{
-		builtins: []string{"echo", "exit"},
+		builtins: []string{"echo", "exit", "history"},
 	}
 
 	rl, err := readline.NewEx(&readline.Config{
 		Prompt:          "$ ",
 		AutoComplete:    completer,
-		HistoryFile:     "tmp/.myshell_history", // caminho temporário, evita erro de permissão
+		HistoryFile:     historyFile, // caminho temporário, evita erro de permissão
 		HistoryLimit:    1000,
 		InterruptPrompt: "^C",
 	})
@@ -234,6 +236,7 @@ func main() {
 
 		switch cmd {
 		case "exit":
+			saveHistoryToFile(historyFile)
 			os.Exit(0)
 		case "echo":
 			fmt.Fprintln(out, strings.Join(args, " "))
@@ -253,6 +256,11 @@ func main() {
 		case "cd":
 			handleCd(args)
 		case "history":
+
+			if len(args) == 2 && args[0] == "-r" {
+				loadHistoryFromFile(args[1])
+				continue
+			}
 			limit := len(commandHistory)
 			if len(args) == 1 {
 				n, err := strconv.Atoi(args[0])
@@ -282,6 +290,35 @@ func main() {
 	}
 }
 
+func loadHistoryFromFile(path string) {
+	file, err := os.Open(path)
+	if err != nil {
+		return
+	}
+
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line != "" {
+			commandHistory = append(commandHistory, line)
+		}
+	}
+}
+
+func saveHistoryToFile(path string) {
+	f, err := os.Create(path)
+	if err != nil {
+		return
+	}
+
+	defer f.Close()
+
+	for _, entry := range commandHistory {
+		fmt.Fprintln(f, entry)
+	}
+}
 func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 	var stdoutFile, stderrFile *os.File
 
