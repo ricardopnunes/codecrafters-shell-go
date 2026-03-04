@@ -80,7 +80,7 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		if err == nil {
 			for _, f := range files {
 				if strings.HasPrefix(f.Name(), prefix) {
-					fullPath := dirPart + f.Name()
+					fullPath := filepath.Join(dirPart, f.Name())
 					matches = append(matches, fullPath)
 				}
 			}
