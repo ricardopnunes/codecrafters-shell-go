@@ -200,6 +200,11 @@ func main() {
 			continue
 		}
 
+		if strings.Contains(command, "|") {
+			handlePipeline(command)
+			continue
+		}
+
 		parts, err := shlex.Split(command)
 		cmd := parts[0]
 		args := parts[1:]
@@ -240,10 +245,6 @@ func main() {
 		case "cd":
 			handleCd(args)
 		default:
-			if strings.Contains(command, "|") {
-				handlePipeline(command)
-				continue
-			}
 			execPath := findExecutable(cmd)
 			if execPath == "" {
 				fmt.Fprintln(out, command+": command not found")
