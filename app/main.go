@@ -106,7 +106,20 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	// 6️⃣ único match → completa + espaço
 	if len(unique) == 1 {
 		item := unique[0]
-		suffix := item[len(current):] + " "
+
+		isDir := false
+		info, err := os.Stat(item)
+		if err == nil && info.IsDir() {
+			isDir = true
+		}
+
+		var suffix string
+		if isDir {
+			suffix = item[len(current):] + "/"
+		} else {
+			suffix = item[len(current):] + " "
+		}
+
 		b.lastPrefix = ""
 		return [][]rune{[]rune(suffix)}, 0
 	}
