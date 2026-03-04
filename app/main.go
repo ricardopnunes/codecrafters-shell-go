@@ -200,6 +200,10 @@ func main() {
 			continue
 		}
 
+		var commandHistory []string
+
+		commandHistory = append(commandHistory, command)
+
 		if strings.Contains(command, "|") {
 			handlePipeline(command)
 			continue
@@ -244,6 +248,10 @@ func main() {
 			handleType(args[0], os.Stdout)
 		case "cd":
 			handleCd(args)
+		case "history":
+			for i, h := range commandHistory {
+				fmt.Fprintf(out, "	%d  %s \n", i+1, h)
+			}
 		default:
 			execPath := findExecutable(cmd)
 			if execPath == "" {
@@ -382,11 +390,12 @@ func findExecutable(cmd string) string {
 func handleType(cmd string, out io.Writer) {
 
 	builtins := map[string]bool{
-		"echo": true,
-		"exit": true,
-		"type": true,
-		"pwd":  true,
-		"cd":   true,
+		"echo":    true,
+		"exit":    true,
+		"type":    true,
+		"pwd":     true,
+		"cd":      true,
+		"history": true,
 	}
 
 	if builtins[cmd] {
@@ -503,6 +512,8 @@ func runBuiltinInPipeline(cmd string, args []string, stdin io.Reader, stdout io.
 			return
 		}
 		handleType(args[0], stdout)
+	case "history":
+		fmt.Fprintln(stdout, "history is a shell builtin")
 	case "exit":
 		os.Exit(0)
 	default:
@@ -511,7 +522,7 @@ func runBuiltinInPipeline(cmd string, args []string, stdin io.Reader, stdout io.
 
 func isBuiltin(cmd string) bool {
 	switch cmd {
-	case "echo", "pwd", "type", "exit", "cd":
+	case "echo", "pwd", "type", "exit", "cd", "history":
 		return true
 	default:
 		return false
