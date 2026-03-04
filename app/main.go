@@ -57,24 +57,33 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
+	// ---- remove duplicatas (builtin + executável com mesmo nome) ----
+	uniq := make(map[string]bool)
+	uniqueMatches := []string{}
+	for _, m := range matches {
+		if !uniq[m] {
+			uniq[m] = true
+			uniqueMatches = append(uniqueMatches, m)
+		}
+	}
+
 	// ---- 2️⃣ Nenhum match → tocar campainha ----
-	if len(matches) == 0 {
+	if len(uniqueMatches) == 0 {
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
 	// ---- 3️⃣ Um único match → completar normalmente ----
-	if len(matches) == 1 {
-		cmd := matches[0]
+	if len(uniqueMatches) == 1 {
+		cmd := uniqueMatches[0]
 		suffix := cmd[len(current):] + " "
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// ---- 4️⃣ Múltiplos matches → (para próximos estágios) ----
-	// Neste estágio, o Codecrafters só exige completions únicas,
-	// então basta tocar o bell se houver ambiguidade
+	// ---- 4️⃣ Múltiplos matches → tocar campainha (por enquanto) ----
 	fmt.Print("\x07")
 	return nil, 0
+
 }
 
 func main() {
