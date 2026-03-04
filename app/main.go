@@ -80,10 +80,36 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// ---- 4️⃣ Múltiplos matches → tocar campainha (por enquanto) ----
-	fmt.Print("\x07")
+	common := commonPrefix(uniqueMatches)
+	if len(common) > len(current) {
+		// completa até o prefixo comum
+		suffix := common[len(current):]
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	// ---- 6️⃣ Se não há prefixo comum extra, lista todos ----
+	fmt.Println()
+	fmt.Println(strings.Join(uniqueMatches, " "))
+	// reimprime prompt (readline não faz isso sozinho)
+	fmt.Print("$ ")
 	return nil, 0
 
+}
+
+func commonPrefix(list []string) string {
+	if len(list) == 0 {
+		return ""
+	}
+	prefix := list[0]
+	for _, s := range list[1:] {
+		for !strings.HasPrefix(s, prefix) {
+			if len(prefix) == 0 {
+				return ""
+			}
+			prefix = prefix[:len(prefix)-1]
+		}
+	}
+	return prefix
 }
 
 func main() {
