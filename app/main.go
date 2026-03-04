@@ -177,9 +177,7 @@ func runExternal(path string, args []string, stdoutFile, stderrFile *os.File) {
 
 	cmd.Stdin = os.Stdin
 
-	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error running %s: %v\n", path, err)
-	}
+	_ = cmd.Run()
 
 	if stdoutFile != nil {
 		stdoutFile.Close()
