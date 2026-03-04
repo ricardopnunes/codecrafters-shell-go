@@ -170,6 +170,7 @@ func commonPrefix(list []string) string {
 
 var historyFile = "tmp/.myshell_history"
 var commandHistory []string
+var lastSavedIndex int
 
 func main() {
 
@@ -265,6 +266,10 @@ func main() {
 				saveHistoryToFile(args[1])
 				continue
 			}
+			if len(args) == 2 && args[0] == "-a" {
+				appendHistoryToFile(args[1])
+				continue
+			}
 			limit := len(commandHistory)
 			if len(args) == 1 {
 				n, err := strconv.Atoi(args[0])
@@ -323,6 +328,21 @@ func saveHistoryToFile(path string) {
 		fmt.Fprintln(f, entry)
 	}
 }
+func appendHistoryToFile(path string) {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "history -a: cannot open %s\n", path)
+		return
+	}
+	defer f.Close()
+
+	for i := lastSavedIndex; i < len(commandHistory); i++ {
+		fmt.Fprintln(f, commandHistory[i])
+	}
+
+	lastSavedIndex = len(commandHistory)
+}
+
 func handleRedirection(args []string) ([]string, *os.File, *os.File, error) {
 	var stdoutFile, stderrFile *os.File
 
@@ -473,14 +493,12 @@ func handleType(cmd string, out io.Writer) {
 }
 
 func handlePipeline(fullCommand string) {
-	// 1️⃣ Divide a linha em comandos
 	stages := strings.Split(fullCommand, "|")
 	num := len(stages)
 	if num < 2 {
 		return
 	}
 
-	// 2️⃣ Cria pipes intermediários
 	pipes := make([][2]*os.File, num-1)
 	for i := 0; i < num-1; i++ {
 		r, w, err := os.Pipe()
@@ -494,7 +512,6 @@ func handlePipeline(fullCommand string) {
 
 	cmds := make([]*exec.Cmd, num)
 
-	// 3️⃣ Monta todos os comandos
 	for i := 0; i < num; i++ {
 		segment := strings.TrimSpace(stages[i])
 		parts, err := shlex.Split(segment)
@@ -504,18 +521,16 @@ func handlePipeline(fullCommand string) {
 		cmdName := parts[0]
 		args := parts[1:]
 
-		// Configura stdin/stdout
 		var stdin io.Reader = os.Stdin
 		var stdout io.Writer = os.Stdout
 
 		if i > 0 {
-			stdin = pipes[i-1][0] // lê do pipe anterior
+			stdin = pipes[i-1][0]
 		}
 		if i < num-1 {
-			stdout = pipes[i][1] // escreve no próximo pipe
+			stdout = pipes[i][1]
 		}
 
-		// builtins precisam ser tratados separadamente
 		if isBuiltin(cmdName) {
 			runBuiltinInPipeline(cmdName, args, stdin, stdout)
 			cmds[i] = nil
@@ -529,7 +544,6 @@ func handlePipeline(fullCommand string) {
 		cmds[i] = cmd
 	}
 
-	// 4️⃣ Start/Wait apenas dos externos
 	for _, cmd := range cmds {
 		if cmd != nil {
 			if err := cmd.Start(); err != nil {
@@ -539,13 +553,11 @@ func handlePipeline(fullCommand string) {
 		}
 	}
 
-	// 5️⃣ Fechar descritores de escrita/leitura
 	for i := 0; i < num-1; i++ {
 		_ = pipes[i][0].Close()
 		_ = pipes[i][1].Close()
 	}
 
-	// 6️⃣ Espera todos terminarem
 	for _, cmd := range cmds {
 		if cmd != nil {
 			_ = cmd.Wait()
