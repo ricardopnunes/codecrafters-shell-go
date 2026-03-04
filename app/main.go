@@ -15,38 +15,50 @@ import (
 // Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
 var _ = fmt.Print
 
+type BuiltinCompleter struct {
+	builtins []string
+}
+
+func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
+	input := string(line)
+	for _, cmd := range b.builtins {
+		if strings.HasPrefix(cmd, input) {
+			// completa e adiciona espaço
+			return [][]rune{[]rune(cmd + " ")}, len(input)
+		}
+	}
+	// nenhum match → toca o "bell"
+	fmt.Print("\x07")
+	return nil, 0
+}
+
 func main() {
-	builtins := []string{"echo", "exit"}
+
+	completer := &BuiltinCompleter{
+		builtins: []string{"echo", "exit"},
+	}
 
 	rl, err := readline.NewEx(&readline.Config{
-		Prompt: "$ ",
-		AutoComplete: readline.NewPrefixCompleterFunc(func(line string) []string {
-			for _, b := range builtins {
-				if strings.HasPrefix(b, line) {
-					return []string{b + " "}
-				}
-			}
-			// Nenhum match → emite campainha
-			fmt.Print("\x07")
-			return nil
-		}),
+		Prompt:       "$ ",
+		AutoComplete: completer,
 		HistoryLimit: -1,
 	})
+
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error initializing readline:", err)
+		fmt.Fprintln(os.Stderr, "Error initializing readline", err)
 		os.Exit(1)
 	}
+
 	defer rl.Close()
 
 	_ = os.Chdir("/app")
-
 	for {
 		line, err := rl.Readline()
 		if err != nil {
 			if err == readline.ErrInterrupt || err == io.EOF {
 				break
 			}
-			fmt.Fprintln(os.Stderr, "Read error:", err)
+			fmt.Println(os.Stderr, "Read error", err)
 			continue
 		}
 
@@ -56,22 +68,53 @@ func main() {
 		}
 
 		parts, err := shlex.Split(command)
+		cmd := parts[0]
+		args := parts[1:]
+
+		args, stdoutFile, stderrFile, err := handleRedirection(args)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "Parse error:", err)
+			fmt.Fprintln(os.Stderr, err)
 			continue
 		}
 
-		cmd := parts[0]
-		args := parts[1:]
+		out := os.Stdout
+		errOut := os.Stderr
+		if stdoutFile != nil {
+			out = stdoutFile
+		}
+		if stderrFile != nil {
+			errOut = stderrFile
+		}
 
 		switch cmd {
 		case "exit":
 			os.Exit(0)
 		case "echo":
-			fmt.Println(strings.Join(args, " "))
+			fmt.Fprintln(out, strings.Join(args, " "))
+		case "pwd":
+			dir, err := os.Getwd()
+			if err != nil {
+				fmt.Fprintf(errOut, "Error getting current directory: %s\n", err)
+			} else {
+				fmt.Fprintln(out, dir)
+			}
+		case "type":
+			if len(args) == 0 {
+				fmt.Fprintln(out, "type: missing operand")
+				continue
+			}
+			handleType(args[0])
+		case "cd":
+			handleCd(args)
 		default:
-			fmt.Println(command + ": command not found")
+			execPath := findExecutable(cmd)
+			if execPath == "" {
+				fmt.Fprintln(out, command+": command not found")
+				continue
+			}
+			runExternal(execPath, args, stdoutFile, stderrFile)
 		}
+
 	}
 }
 
