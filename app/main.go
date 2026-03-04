@@ -20,14 +20,22 @@ type BuiltinCompleter struct {
 }
 
 func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
-	input := string(line)
+	input := string(line[:pos])
+	// pegar apenas o último "token" (ex: se linha = "ech", token = "ech")
+	fields := strings.Fields(input)
+	if len(fields) == 0 {
+		return nil, 0
+	}
+	current := fields[len(fields)-1]
+
 	for _, cmd := range b.builtins {
-		if strings.HasPrefix(cmd, input) {
-			// completa e adiciona espaço
-			return [][]rune{[]rune(cmd + " ")}, len(input)
+		if strings.HasPrefix(cmd, current) {
+			// retorna o completion e quantos caracteres substituir (len do token)
+			return [][]rune{[]rune(cmd + " ")}, -len(current)
 		}
 	}
-	// nenhum match → toca o "bell"
+
+	// nenhum match → tocar o bell
 	fmt.Print("\x07")
 	return nil, 0
 }
