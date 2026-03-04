@@ -58,13 +58,13 @@ func main() {
 		case "exit":
 			os.Exit(0)
 		case "echo":
-			fmt.Println(out, strings.Join(args, " "))
+			fmt.Fprintln(out, strings.Join(args, " "))
 		case "pwd":
 			dir, err := os.Getwd()
 			if err != nil {
 				fmt.Fprintf(errOut, "Error getting current directory: %s", err)
 			} else {
-				fmt.Println(out, dir)
+				fmt.Fprintln(out, dir)
 			}
 		case "type":
 			if len(args) == 0 {
@@ -76,6 +76,7 @@ func main() {
 		case "cd":
 			handleCd(args)
 		default:
+			args, stdoutFile, stderrFile, err := handleRedirection(args)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				continue
@@ -90,7 +91,12 @@ func main() {
 			runExternal(execPath, args, stdoutFile, stderrFile)
 
 		}
-
+		if stdoutFile != nil {
+			stdoutFile.Close()
+		}
+		if stderrFile != nil && stderrFile != stdoutFile {
+			stderrFile.Close()
+		}
 	}
 }
 
