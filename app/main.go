@@ -15,164 +15,24 @@ import (
 	"github.com/google/shlex"
 )
 
-// Ensures gofmt doesn't remove the "fmt" import in stage 1 (feel free to remove this!)
-var _ = fmt.Print
-
 type BuiltinCompleter struct {
 	builtins   []string
 	lastPrefix string
 }
 
-func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
-	input := string(line[:pos])
-
-	lastSpace := strings.LastIndexAny(input, " \t")
-	current := input
-	if lastSpace != -1 {
-		current = input[lastSpace+1:]
-	}
-
-	isCommand := !strings.Contains(input, " ")
-
-	matches := []string{}
-
-	if isCommand {
-
-		for _, cmd := range b.builtins {
-			if strings.HasPrefix(cmd, current) {
-				matches = append(matches, cmd)
-			}
-		}
-
-		pathEnv := os.Getenv("PATH")
-		for _, dir := range filepath.SplitList(pathEnv) {
-			files, err := os.ReadDir(dir)
-			if err != nil {
-				continue
-			}
-			for _, f := range files {
-				if f.IsDir() {
-					continue
-				}
-				name := f.Name()
-				if strings.HasPrefix(name, current) {
-					info, err := os.Stat(filepath.Join(dir, name))
-					if err == nil && info.Mode()&0111 != 0 {
-						matches = append(matches, name)
-					}
-				}
-			}
-		}
-	} else {
-
-		dirPart := "."
-		prefix := current
-
-		if idx := strings.LastIndex(current, "/"); idx != -1 {
-			dirPart = current[:idx+1] // inclui a barra final
-			prefix = current[idx+1:]  // parte após o diretório
-		}
-
-		files, err := os.ReadDir(dirPart)
-		if err == nil {
-			for _, f := range files {
-				if strings.HasPrefix(f.Name(), prefix) {
-					fullPath := filepath.Join(dirPart, f.Name())
-					matches = append(matches, fullPath)
-				}
-			}
-		}
-	}
-
-	uniq := make(map[string]bool)
-	unique := []string{}
-	for _, m := range matches {
-		if !uniq[m] {
-			uniq[m] = true
-			unique = append(unique, m)
-		}
-	}
-
-	if len(unique) == 0 {
-		fmt.Print("\x07")
-		return nil, 0
-	}
-
-	if len(unique) == 1 {
-		item := unique[0]
-
-		isDir := false
-		info, err := os.Stat(item)
-		if err == nil && info.IsDir() {
-			isDir = true
-		}
-
-		var suffix string
-		if isDir {
-			suffix = item[len(current):] + "/"
-		} else {
-			suffix = item[len(current):] + " "
-		}
-
-		b.lastPrefix = ""
-		return [][]rune{[]rune(suffix)}, 0
-	}
-
-	common := commonPrefix(unique)
-	if len(common) > len(current) {
-		suffix := common[len(current):]
-		b.lastPrefix = ""
-		return [][]rune{[]rune(suffix)}, 0
-	}
-
-	if b.lastPrefix != current {
-		b.lastPrefix = current
-		fmt.Print("\x07")
-		return nil, 0
-	}
-
-	// segundo TAB → listar matches
-	b.lastPrefix = ""
-	sort.Strings(unique)
-
-	fmt.Println()
-
-	// marcar diretórios com '/'
-	for i, m := range unique {
-		info, err := os.Stat(m)
-		if err == nil && info.IsDir() {
-			unique[i] = m + "/"
-		}
-	}
-	fmt.Println(strings.Join(unique, "  "))
-
-	fmt.Printf("$ %s", input)
-
-	return nil, 0
-
-}
-
-func commonPrefix(list []string) string {
-	if len(list) == 0 {
-		return ""
-	}
-	prefix := list[0]
-	for _, s := range list[1:] {
-		for !strings.HasPrefix(s, prefix) {
-			if len(prefix) == 0 {
-				return ""
-			}
-			prefix = prefix[:len(prefix)-1]
-		}
-	}
-	return prefix
-}
-
-var historyFile = "tmp/.myshell_history"
+var _ = fmt.Print
+var historyFile string
 var commandHistory []string
 var lastSavedIndex int
 
 func main() {
+
+	historyFile = os.Getenv("HISTFILE")
+	if historyFile == "" {
+		historyFile = "/tmp/.myshell_history"
+	}
+
+	loadHistoryFromFile(historyFile)
 
 	completer := &BuiltinCompleter{
 		builtins: []string{"echo", "exit", "history"},
@@ -598,4 +458,149 @@ func isBuiltin(cmd string) bool {
 	default:
 		return false
 	}
+}
+
+func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
+	input := string(line[:pos])
+
+	lastSpace := strings.LastIndexAny(input, " \t")
+	current := input
+	if lastSpace != -1 {
+		current = input[lastSpace+1:]
+	}
+
+	isCommand := !strings.Contains(input, " ")
+
+	matches := []string{}
+
+	if isCommand {
+
+		for _, cmd := range b.builtins {
+			if strings.HasPrefix(cmd, current) {
+				matches = append(matches, cmd)
+			}
+		}
+
+		pathEnv := os.Getenv("PATH")
+		for _, dir := range filepath.SplitList(pathEnv) {
+			files, err := os.ReadDir(dir)
+			if err != nil {
+				continue
+			}
+			for _, f := range files {
+				if f.IsDir() {
+					continue
+				}
+				name := f.Name()
+				if strings.HasPrefix(name, current) {
+					info, err := os.Stat(filepath.Join(dir, name))
+					if err == nil && info.Mode()&0111 != 0 {
+						matches = append(matches, name)
+					}
+				}
+			}
+		}
+	} else {
+
+		dirPart := "."
+		prefix := current
+
+		if idx := strings.LastIndex(current, "/"); idx != -1 {
+			dirPart = current[:idx+1] // inclui a barra final
+			prefix = current[idx+1:]  // parte após o diretório
+		}
+
+		files, err := os.ReadDir(dirPart)
+		if err == nil {
+			for _, f := range files {
+				if strings.HasPrefix(f.Name(), prefix) {
+					fullPath := filepath.Join(dirPart, f.Name())
+					matches = append(matches, fullPath)
+				}
+			}
+		}
+	}
+
+	uniq := make(map[string]bool)
+	unique := []string{}
+	for _, m := range matches {
+		if !uniq[m] {
+			uniq[m] = true
+			unique = append(unique, m)
+		}
+	}
+
+	if len(unique) == 0 {
+		fmt.Print("\x07")
+		return nil, 0
+	}
+
+	if len(unique) == 1 {
+		item := unique[0]
+
+		isDir := false
+		info, err := os.Stat(item)
+		if err == nil && info.IsDir() {
+			isDir = true
+		}
+
+		var suffix string
+		if isDir {
+			suffix = item[len(current):] + "/"
+		} else {
+			suffix = item[len(current):] + " "
+		}
+
+		b.lastPrefix = ""
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	common := commonPrefix(unique)
+	if len(common) > len(current) {
+		suffix := common[len(current):]
+		b.lastPrefix = ""
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	if b.lastPrefix != current {
+		b.lastPrefix = current
+		fmt.Print("\x07")
+		return nil, 0
+	}
+
+	// segundo TAB → listar matches
+	b.lastPrefix = ""
+	sort.Strings(unique)
+
+	fmt.Println()
+
+	// marcar diretórios com '/'
+	for i, m := range unique {
+		info, err := os.Stat(m)
+		if err == nil && info.IsDir() {
+			unique[i] = m + "/"
+		}
+	}
+	fmt.Println(strings.Join(unique, "  "))
+
+	fmt.Printf("$ %s", input)
+
+	return nil, 0
+
+}
+
+func commonPrefix(list []string) string {
+	if len(list) == 0 {
+		return ""
+	}
+	prefix := list[0]
+	for _, s := range list[1:] {
+		for !strings.HasPrefix(s, prefix) {
+			if len(prefix) == 0 {
+				return ""
+			}
+			prefix = prefix[:len(prefix)-1]
+		}
+	}
+	return prefix
 }
