@@ -23,7 +23,7 @@ func main() {
 	)
 
 	rl, err := readline.NewEx(&readline.Config{
-		Prompt:       "$",
+		Prompt:       "$ ",
 		AutoComplete: completer,
 		HistoryLimit: -1,
 	})
