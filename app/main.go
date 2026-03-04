@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/chzyer/readline"
@@ -16,7 +17,8 @@ import (
 var _ = fmt.Print
 
 type BuiltinCompleter struct {
-	builtins []string
+	builtins   []string
+	lastPrefix string
 }
 
 func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
@@ -42,22 +44,27 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	for _, dir := range filepath.SplitList(pathEnv) {
 		files, err := os.ReadDir(dir)
 		if err != nil {
-			continue // ignora diretórios inexistentes
+			continue
 		}
 		for _, f := range files {
-			if !f.IsDir() && strings.HasPrefix(f.Name(), current) {
-				info, err := os.Stat(filepath.Join(dir, f.Name()))
-				if err != nil {
-					continue
-				}
-				if info.Mode()&0111 != 0 { // é executável
-					matches = append(matches, f.Name())
-				}
+			if f.IsDir() {
+				continue
+			}
+			name := f.Name()
+			if !strings.HasPrefix(name, current) {
+				continue
+			}
+			info, err := os.Stat(filepath.Join(dir, name))
+			if err != nil {
+				continue
+			}
+			if info.Mode()&0111 != 0 {
+				matches = append(matches, name)
 			}
 		}
 	}
 
-	// ---- remove duplicatas (builtin + executável com mesmo nome) ----
+	// ---- remove duplicatas ----
 	uniq := make(map[string]bool)
 	uniqueMatches := []string{}
 	for _, m := range matches {
@@ -67,33 +74,45 @@ func (b *BuiltinCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		}
 	}
 
-	// ---- 2️⃣ Nenhum match → tocar campainha ----
+	// ---- 2️⃣ Nenhum match → campainha ----
 	if len(uniqueMatches) == 0 {
 		fmt.Print("\x07")
 		return nil, 0
 	}
 
-	// ---- 3️⃣ Um único match → completar normalmente ----
+	// ---- 3️⃣ Um único match → completa ----
 	if len(uniqueMatches) == 1 {
 		cmd := uniqueMatches[0]
 		suffix := cmd[len(current):] + " "
+		b.lastPrefix = "" // reset
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
+	// ---- 4️⃣ Múltiplos matches ----
 	common := commonPrefix(uniqueMatches)
 	if len(common) > len(current) {
 		// completa até o prefixo comum
 		suffix := common[len(current):]
+		b.lastPrefix = "" // reset
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
-	// ---- 6️⃣ Se não há prefixo comum extra, lista todos ----
-	fmt.Println()
-	fmt.Println(strings.Join(uniqueMatches, " "))
-	// reimprime prompt (readline não faz isso sozinho)
-	fmt.Print("$ ")
-	return nil, 0
+	// ---- 5️⃣ Sem prefixo comum adicional ----
+	// primeiro TAB → apenas bell
+	if b.lastPrefix != current {
+		b.lastPrefix = current
+		fmt.Print("\x07")
+		return nil, 0
+	}
 
+	// segundo TAB → imprime lista ordenada
+	b.lastPrefix = "" // reset para não repetir
+	sort.Strings(uniqueMatches)
+
+	fmt.Println()
+	fmt.Println(strings.Join(uniqueMatches, "  ")) // dois espaços
+	fmt.Printf("$ %s", current)
+	return nil, 0
 }
 
 func commonPrefix(list []string) string {
