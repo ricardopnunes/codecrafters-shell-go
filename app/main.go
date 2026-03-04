@@ -176,9 +176,11 @@ func main() {
 	}
 
 	rl, err := readline.NewEx(&readline.Config{
-		Prompt:       "$ ",
-		AutoComplete: completer,
-		HistoryLimit: -1,
+		Prompt:          "$ ",
+		AutoComplete:    completer,
+		HistoryFile:     "tmp/.myshell_history", // caminho temporário, evita erro de permissão
+		HistoryLimit:    1000,
+		InterruptPrompt: "^C",
 	})
 
 	if err != nil {
